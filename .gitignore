@@ -1,0 +1,18 @@
+gitignore
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Backend
+target/
+
+# Frontend
+node_modules/
+dist/
+
+# IDE and logs
+.idea/
+*.iml
+.vscode/
+*.log
