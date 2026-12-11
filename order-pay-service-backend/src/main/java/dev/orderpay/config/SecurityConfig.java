@@ -23,35 +23,48 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
+/**
+ * 安全配置：启动时 Spring 调用这里的 @Bean 方法，创建与登录、JWT 相关的对象。
+ * 这些对象都是单例，启动时创建一次，之后所有请求共用。
+ */
 @Configuration
 class SecurityConfig {
 
     /**
-     * 这是一个 JWT 配置 Bean 相当于一个过滤器 有些路由 url 需要经过当前 filter
-     * @param http
-     * @param resolver
-     * @return
-     * @throws Exception
+     * 定义访问规则，并组装安全过滤器链。
+     *
+     * <p>这个方法本身不是过滤器，只在启动时执行一次。Spring Security 根据这里的规则
+     * 组装一条过滤器链，之后每个请求都会先经过这条链，通过后才进入 Controller。
+     *
+     * @param http     Spring 提供的构建器，用来声明规则
+     * @param resolver Spring MVC 的异常处理入口，用来把安全错误交给 GlobalExceptionHandler
+     * @return 组装好的过滤器链
      */
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) throws Exception {
-        // Hand security failures to GlobalExceptionHandler so every error has the same JSON shape.
+        // 安全检查失败时（401 未登录、403 无权限），请求不会进入 Controller。
+        // 这里把失败转交给 GlobalExceptionHandler，让错误返回的 JSON 格式和其他接口一致。
         AuthenticationEntryPoint unauthorized =
                 (request, response, e) -> resolver.resolveException(request, response, null, e);
         AccessDeniedHandler forbidden =
                 (request, response, e) -> resolver.resolveException(request, response, null, e);
 
         return http
-                // No cookies are used for authentication, so CSRF does not apply.
+                // 登录凭证放在请求头里，不使用 Cookie，所以不需要 CSRF 防护。
                 .csrf(AbstractHttpConfigurer::disable)
+                // 无状态：服务器不保存登录状态（不创建 Session），每个请求都靠 token 证明身份。
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // 访问规则，从上到下匹配，第一条匹配上的生效。
+                // 接口需不需要登录，由这里决定，而不是 Controller 里的注解。
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .anyRequest().authenticated())
+                        .anyRequest().authenticated())  // 其余接口都要求已登录，例如 /api/users/me
+                // 开启 JWT 验证：在过滤器链中加入读取 Bearer token 的过滤器。
+                // 它从请求头取出 token，交给下面的 jwtDecoder 验证，再用转换器读取角色。
                 .oauth2ResourceServer(server -> server
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
                         .authenticationEntryPoint(unauthorized)
@@ -62,16 +75,28 @@ class SecurityConfig {
                 .build();
     }
 
+    /**
+     * 密码哈希工具（BCrypt）：注册时把密码转成哈希值，登录时用 matches() 比对。
+     * 哈希是单向的，无法还原出原密码，所以不是"加密"。
+     */
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
+    /**
+     * token 生成器：登录成功时，由 TokenServiceImpl 用它对 token 签名。
+     * 和 jwtDecoder 使用同一个密钥（HS256），所以 JWT_SECRET 不能泄露。
+     */
     @Bean
     JwtEncoder jwtEncoder(JwtProperties properties) {
         return new NimbusJwtEncoder(new ImmutableSecret<>(properties.key()));
     }
 
+    /**
+     * token 验证器：每个带 token 的请求都会经过它。它不生成 token，只做检查：
+     * 签名是否正确（防篡改）、是否过期、签发者是否为本系统。任何一项不通过都返回 401。
+     */
     @Bean
     JwtDecoder jwtDecoder(JwtProperties properties) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(properties.key())
@@ -81,6 +106,10 @@ class SecurityConfig {
         return decoder;
     }
 
+    /**
+     * 把 token 里的 role 转换成 Spring Security 的权限。
+     * 例如 role=ADMIN 会变成 ROLE_ADMIN，上面的 hasRole("ADMIN") 检查的就是它。
+     */
     private static JwtAuthenticationConverter jwtAuthenticationConverter() {
         JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
         authorities.setAuthoritiesClaimName("role");

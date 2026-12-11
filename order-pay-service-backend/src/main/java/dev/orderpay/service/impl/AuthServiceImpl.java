@@ -55,15 +55,18 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public TokenResponse login(String email, String password) {
-        //  根据 email 查找当前用户
+        // 1. 按邮箱查找用户（邮箱先统一成小写），可能查不到
         Optional<User> user = users.findByEmail(AuthService.normalizeEmail(email));
-        // Always run BCrypt so response time does not reveal whether the email exists.
-        //  通过刚才查找的用户对象查找当前用户对象的 密码 hash  , 进行密码 hash 检查
+        // 2. 取出该用户保存的密码哈希；用户不存在时，改用一个假的哈希值 dummyHash
+        // 3. 用 BCrypt 比对输入的密码和哈希值
+        // 用户不存在时也照样比对一次，让响应时间相同，别人就无法借此判断邮箱是否注册过。
         String hash = user.map(User::getPasswordHash).orElse(dummyHash);
         boolean matches = passwordEncoder.matches(password, hash);
+        // 4. 用户不存在和密码错误返回同一个错误（401），同样是为了不暴露邮箱是否注册过
         if (user.isEmpty() || !matches) {
             throw new BadCredentialsException("Invalid email or password");
         }
+        // 5. 验证通过，签发 token
         return tokens.issue(user.get());
     }
 }
