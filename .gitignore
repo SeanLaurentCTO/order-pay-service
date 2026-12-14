@@ -16,3 +16,6 @@ dist/
 *.iml
 .vscode/
 *.log
+
+# Personal reading notes
+reference_notebook/

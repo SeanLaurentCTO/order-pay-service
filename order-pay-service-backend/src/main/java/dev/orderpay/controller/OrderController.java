@@ -2,6 +2,7 @@ package dev.orderpay.controller;
 
 import dev.orderpay.request.CreateOrderRequest;
 import dev.orderpay.response.OrderResponse;
+import dev.orderpay.service.CheckoutService;
 import dev.orderpay.service.OrderService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -21,6 +22,9 @@ import jakarta.validation.constraints.Min;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
+// 订单支付 imports
+import dev.orderpay.response.CheckoutResponse;
+import dev.orderpay.service.CheckoutService;
 
 /**
  * 订单接口。全部需要登录：/api/orders 属于 SecurityConfig 里的 anyRequest().authenticated()。
@@ -30,9 +34,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 class OrderController {
 
     private final OrderService orderService;
+    private final CheckoutService checkoutService;
 
-    OrderController(OrderService orderService) {
+    OrderController(OrderService orderService, CheckoutService checkoutService) {
         this.orderService = orderService;
+        this.checkoutService = checkoutService;
     }
 
     /**
@@ -68,5 +74,15 @@ class OrderController {
     @GetMapping("/{id}")
     OrderResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
         return orderService.getMine(Long.valueOf(jwt.getSubject()), id);
+    }
+
+    /**
+     * 为订单创建支付页面：POST /api/orders/{id}/checkout
+     *
+     * <p>返回 200 而不是 201：已有未过期的支付页时，返回的是原来那个，并没有新建资源。
+     */
+    @PostMapping("/{id}/checkout")
+    CheckoutResponse checkout(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        return checkoutService.checkout(Long.valueOf(jwt.getSubject()), id);
     }
 }

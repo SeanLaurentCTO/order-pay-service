@@ -108,6 +108,20 @@ public class Payment {
     }
 
     /**
+     * 放弃一条卡在 CREATED 的记录：CREATED → FAILED。
+     *
+     * <p>调用 Stripe 时程序崩溃，记录会一直停在 CREATED。超过一定时间后，
+     * 创建新支付时会调用它，把旧记录作废。
+     */
+    public void abandon() {
+        if (status != PaymentStatus.CREATED) {
+            throw new ConflictException("Only created payments can be abandoned, this payment is " + status);
+        }
+        this.status = PaymentStatus.FAILED;
+        touch();
+    }
+
+    /**
      * 支付页是否还能使用：状态为 OPEN，且还没到过期时间。用于决定 2A：返回原来的链接。
      */
     public boolean isUsableAt(Instant time) {

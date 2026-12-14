@@ -6,6 +6,8 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 
 /**
  * 订单数据访问。保存订单时，明细会因为 cascade 自动一起保存，所以不需要单独的 OrderItemRepository。
@@ -33,4 +35,14 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     /** 同上，再加一个状态条件：WHERE user_id = ? AND status = ? ... */
     Page<Order> findByUserIdAndStatusOrderByCreatedAtDescIdDesc(Long userId, OrderStatus status, Pageable pageable);
+
+    /**
+     * 查询并锁住订单：SELECT ... FROM orders WHERE id = ? AND user_id = ? FOR UPDATE
+     *
+     * <p>@Lock(PESSIMISTIC_WRITE) 会在 SQL 末尾加上 FOR UPDATE。其他事务要锁同一行时，
+     * 必须等当前事务提交。用于创建支付：同一订单的并发请求会排队，不会各建一条支付记录。
+     * 方法名里的 WithLock 只是给人看的，Spring Data 会忽略 find 和 By 之间的文字。
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Order> findWithLockByIdAndUserId(Long id, Long userId);
 }
