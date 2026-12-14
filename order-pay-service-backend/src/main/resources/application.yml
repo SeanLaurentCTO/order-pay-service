@@ -26,6 +26,12 @@ app:
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
+  stripe:
+    secret-key: ${STRIPE_SECRET_KEY:}
+    success-url: http://localhost:8080/payment-success.html
+    cancel-url: http://localhost:8080/payment-cancel.html
+    session-ttl: 30m
+
 
 springdoc:
   swagger-ui:
