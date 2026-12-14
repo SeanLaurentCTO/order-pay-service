@@ -12,6 +12,15 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+// 用户订单分页查询 imports
+import dev.orderpay.entity.order.OrderStatus;
+import dev.orderpay.response.OrderSummaryResponse;
+import dev.orderpay.response.PageResponse;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 
 /**
  * 订单接口。全部需要登录：/api/orders 属于 SecurityConfig 里的 anyRequest().authenticated()。
@@ -36,5 +45,28 @@ class OrderController {
     @ResponseStatus(HttpStatus.CREATED)
     OrderResponse create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateOrderRequest request) {
         return orderService.create(Long.valueOf(jwt.getSubject()), request);
+    }
+
+    /**
+     * 我的订单列表：GET /api/orders?status=PENDING&page=0&size=20
+     *
+     * <p>参数上的 @Min/@Max 由 Spring MVC 自带的方法校验执行，超出范围返回 400（决定 3A）。
+     * 注意：类上不要加 @Validated，否则会再触发一套校验，抛出的异常会落到 500。
+     *
+     * <p>status 可选（决定 2A），传了不存在的值（如 status=FOO）会因为无法转换成枚举而返回 400。
+     */
+    @GetMapping
+    PageResponse<OrderSummaryResponse> list(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) OrderStatus status,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return orderService.listMine(Long.valueOf(jwt.getSubject()), status, page, size);
+    }
+
+    /** 我的订单详情：GET /api/orders/{id}。别人的订单返回 404。 */
+    @GetMapping("/{id}")
+    OrderResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        return orderService.getMine(Long.valueOf(jwt.getSubject()), id);
     }
 }

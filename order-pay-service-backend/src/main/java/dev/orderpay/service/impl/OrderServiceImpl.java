@@ -4,11 +4,14 @@ import dev.orderpay.dao.OrderRepository;
 import dev.orderpay.dao.ProductRepository;
 import dev.orderpay.entity.order.Order;
 import dev.orderpay.entity.order.OrderItemDraft;
+import dev.orderpay.entity.order.OrderStatus;
 import dev.orderpay.entity.product.Product;
 import dev.orderpay.exception.BadRequestException;
 import dev.orderpay.request.CreateOrderRequest;
 import dev.orderpay.request.OrderItemRequest;
 import dev.orderpay.response.OrderResponse;
+import dev.orderpay.response.OrderSummaryResponse;
+import dev.orderpay.response.PageResponse;
 import dev.orderpay.service.OrderNoGenerator;
 import dev.orderpay.service.OrderService;
 import java.util.ArrayList;
@@ -19,6 +22,14 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+// 分页查询
+import dev.orderpay.entity.order.OrderStatus;
+import dev.orderpay.exception.NotFoundException;
+import dev.orderpay.response.OrderSummaryResponse;
+import dev.orderpay.response.PageResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 @Service
 public class OrderServiceImpl implements OrderService {
@@ -80,6 +91,37 @@ public class OrderServiceImpl implements OrderService {
 
         // 7. 在事务内转换成 DTO（items 是懒加载集合，事务外不能读）
         return OrderResponse.from(saved);
+    }
+
+    /**
+     * 我的订单列表。
+     *
+     * <p>PageRequest.of(page, size) 只带分页、不带排序，排序已经固定在 Repository 的方法名里，
+     * 前端无法指定排序字段。
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<OrderSummaryResponse> listMine(Long userId, OrderStatus status, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        Page<Order> result = (status == null)
+                ? orders.findByUserIdOrderByCreatedAtDescIdDesc(userId, pageable)
+                : orders.findByUserIdAndStatusOrderByCreatedAtDescIdDesc(userId, status, pageable);
+        // Page.map：把每一项从 Order 转成摘要，分页信息保持不变
+        return PageResponse.from(result.map(OrderSummaryResponse::from));
+    }
+
+    /**
+     * 我的订单详情。
+     *
+     * <p>查不到时不区分"不存在"和"属于别人"，统一返回 404，不泄露别人的订单是否存在。
+     * OrderResponse.from 会读取明细（多一次查询），所以要在事务内调用。
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public OrderResponse getMine(Long userId, Long orderId) {
+        Order order = orders.findByIdAndUserId(orderId, userId)
+                .orElseThrow(() -> new NotFoundException("Order " + orderId + " not found"));
+        return OrderResponse.from(order);
     }
 
     /** 空白备注存为 null，避免数据库里出现 "" 和 "   "。 */

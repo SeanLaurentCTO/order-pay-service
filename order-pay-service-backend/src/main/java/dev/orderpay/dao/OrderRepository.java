@@ -1,12 +1,36 @@
 package dev.orderpay.dao;
 
 import dev.orderpay.entity.order.Order;
+import dev.orderpay.entity.order.OrderStatus;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /**
  * 订单数据访问。保存订单时，明细会因为 cascade 自动一起保存，所以不需要单独的 OrderItemRepository。
  *
- * <p>分页和按用户查询的方法，到第 6 步写列表接口时再加。
+ * 修改成分页查询的返回逻辑
+ *
+ * <p>下面的方法都由 Spring Data 根据方法名自动生成 SQL，不需要手写实现。
  */
 public interface OrderRepository extends JpaRepository<Order, Long> {
+
+    /**
+     * 查询某个用户的某个订单：WHERE id = ? AND user_id = ?
+     *
+     * <p>把归属写进查询条件，别人的订单和不存在的订单都查不到，返回结果一样（都会变成 404）。
+     */
+    Optional<Order> findByIdAndUserId(Long id, Long userId);
+
+    /**
+     * 某个用户的订单，分页：WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?
+     *
+     * <p>排序写在方法名里，固定不变，正好对应索引 idx_orders_user_created (user_id, created_at, id)。
+     * 返回 Page 时，Spring Data 还会额外执行一条 COUNT 查询，用来计算总条数和总页数。
+     */
+    Page<Order> findByUserIdOrderByCreatedAtDescIdDesc(Long userId, Pageable pageable);
+
+    /** 同上，再加一个状态条件：WHERE user_id = ? AND status = ? ... */
+    Page<Order> findByUserIdAndStatusOrderByCreatedAtDescIdDesc(Long userId, OrderStatus status, Pageable pageable);
 }
