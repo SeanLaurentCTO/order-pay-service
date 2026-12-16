@@ -122,6 +122,35 @@ public class Payment {
     }
 
     /**
+     * Webhook 确认已付款：→ PAID。返回 true 表示状态有变化，false 表示本来就是 PAID。
+     *
+     * <p>除了 PAID 以外的状态都接受，包括 EXPIRED：Stripe 说收到钱了，就以 Stripe 为准。
+     * 例如我们本地按时间判断支付页已过期，而用户恰好在最后几秒付了款，钱已经到账，必须记为已付款。
+     */
+    public boolean markPaid(String paymentIntentId) {
+        if (status == PaymentStatus.PAID) {
+            return false;
+        }
+        this.status = PaymentStatus.PAID;
+        this.paymentIntentId = paymentIntentId;
+        touch();
+        return true;
+    }
+
+    /**
+     * Webhook 通知异步付款失败（如银行转账失败）：OPEN → FAILED。
+     * 不是 OPEN 时（例如已经 PAID）不做任何修改，返回 false，避免迟到的事件改错状态。
+     */
+    public boolean markFailed() {
+        if (status != PaymentStatus.OPEN) {
+            return false;
+        }
+        this.status = PaymentStatus.FAILED;
+        touch();
+        return true;
+    }
+
+    /**
      * 支付页是否还能使用：状态为 OPEN，且还没到过期时间。用于决定 2A：返回原来的链接。
      */
     public boolean isUsableAt(Instant time) {

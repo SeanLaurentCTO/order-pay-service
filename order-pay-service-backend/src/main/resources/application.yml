@@ -28,6 +28,7 @@ app:
     password: ${ADMIN_PASSWORD:}
   stripe:
     secret-key: ${STRIPE_SECRET_KEY:}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}     # webhook secret
     success-url: http://localhost:8080/payment-success.html
     cancel-url: http://localhost:8080/payment-cancel.html
     session-ttl: 30m

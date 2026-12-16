@@ -1,11 +1,18 @@
 package dev.orderpay.gateway;
 
 import com.stripe.StripeClient;
+import com.stripe.exception.EventDataObjectDeserializationException;
+import com.stripe.exception.SignatureVerificationException;
 import com.stripe.exception.StripeException;
+import com.stripe.model.Event;
+import com.stripe.model.EventDataObjectDeserializer;
+import com.stripe.model.StripeObject;
 import com.stripe.model.checkout.Session;
 import com.stripe.net.RequestOptions;
+import com.stripe.net.Webhook;
 import com.stripe.param.checkout.SessionCreateParams;
 import dev.orderpay.config.StripeProperties;
+import dev.orderpay.exception.BadRequestException;
 import dev.orderpay.exception.PaymentProviderException;
 import java.time.Instant;
 import java.util.List;
@@ -39,6 +46,19 @@ public class StripeGateway {
     public record SessionResult(String id, String url, Instant expiresAt, long amountTotal) {
     }
 
+    /** 解析后的 Webhook 事件。session 只有 checkout.session.* 类型的事件才有，其他类型为 null。 */
+    public record WebhookEvent(String id, String type, CheckoutSessionData session) {
+    }
+
+    /** 事件里我们需要的 Checkout Session 字段。 */
+    public record CheckoutSessionData(
+            String id,               // cs_test_...，对应 payments.stripe_session_id
+            String paymentStatus,    // paid / unpaid / no_payment_required
+            Long amountTotal,        // 单位：分
+            String currency,         // 小写，如 usd
+            String paymentIntentId) { // pi_...，付款成功后才有
+    }
+
     private final StripeClient client;
     private final StripeProperties properties;
 
@@ -50,7 +70,7 @@ public class StripeGateway {
     /**
      * 创建 Checkout Session，也就是 Stripe 托管的支付页面。
      *
-//     * <p>这里会访问网络，调用方不能在数据库事务里调用它。
+     * <p>这里会访问网络，调用方不能在数据库事务里调用它。
      */
     public SessionResult createCheckoutSession(SessionRequest request) {
         SessionCreateParams.Builder params = SessionCreateParams.builder()
@@ -96,5 +116,61 @@ public class StripeGateway {
                     request.paymentId(), e.getRequestId(), e.getCode());
             throw new PaymentProviderException("Payment provider is unavailable, please retry", e);
         }
+    }
+
+    /**
+     * 验证 Webhook 签名并解析事件。
+     *
+     * <p>Webhook.constructEvent 会用 whsec_ 密钥重新计算签名，和请求头 Stripe-Signature 比较；
+     * 同时检查签名里的时间戳，超过 5 分钟的请求会被拒绝，防止别人截获旧请求后重放。
+     *
+     * <p>payload 必须是原始请求体：哪怕多一个空格，签名都对不上。
+     *
+     * @throws BadRequestException 签名不正确或请求体不是合法 JSON（400）
+     */
+    public WebhookEvent parseWebhookEvent(String payload, String signatureHeader) {
+        Event event;
+        try {
+            event = Webhook.constructEvent(payload, signatureHeader, properties.webhookSecret());
+        } catch (SignatureVerificationException e) {
+            log.warn("Rejected Stripe webhook: invalid signature");
+            throw new BadRequestException("Invalid Stripe webhook signature");
+        } catch (RuntimeException e) {
+            // constructEvent 会先解析 JSON 再验签，请求体不是合法 JSON 时抛出 Gson 的运行时异常。
+            // Gson 是 Stripe SDK 的运行时依赖，编译时无法直接引用它的异常类，所以这里捕获 RuntimeException。
+            log.warn("Rejected Stripe webhook: malformed payload");
+            throw new BadRequestException("Invalid Stripe webhook payload");
+        }
+
+        // 只有 checkout.session.* 事件需要读取 Session 的内容，其他类型只记录 id 和类型（决定 3A）
+        if (!event.getType().startsWith("checkout.session.")) {
+            return new WebhookEvent(event.getId(), event.getType(), null);
+        }
+
+        Session session = (Session) deserialize(event);
+        return new WebhookEvent(event.getId(), event.getType(), new CheckoutSessionData(
+                session.getId(),
+                session.getPaymentStatus(),
+                session.getAmountTotal(),
+                session.getCurrency(),
+                session.getPaymentIntent()));
+    }
+
+    /**
+     * 取出事件里的数据对象。
+     *
+     * <p>Stripe 账户的 API 版本和 SDK 内置的版本不一致时，getObject() 会返回空，
+     * 这时改用 deserializeUnsafe() 按 SDK 的模型强制解析。还是失败就抛出异常 → 500，
+     * Stripe 会重发；不能悄悄忽略，否则这笔付款就丢了。
+     */
+    private StripeObject deserialize(Event event) {
+        EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
+        return deserializer.getObject().orElseGet(() -> {
+            try {
+                return deserializer.deserializeUnsafe();
+            } catch (EventDataObjectDeserializationException e) {
+                throw new IllegalStateException("Cannot deserialize Stripe event " + event.getId(), e);
+            }
+        });
     }
 }

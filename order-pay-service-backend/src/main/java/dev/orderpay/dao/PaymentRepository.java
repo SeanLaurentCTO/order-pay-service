@@ -5,8 +5,11 @@ import java.util.Collection;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-/** 支付记录。明天写 Webhook 时，会再加按 stripe_session_id 查询的方法。 */
+/** 支付记录。 */
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
+
+    /** 按 Stripe 的 session id（cs_test_...）找支付记录。Webhook 事件里带的就是这个 id。 */
+    Optional<Payment> findByStripeSessionId(String stripeSessionId);
 
     /**
      * 某订单最近一条处于指定状态的支付：

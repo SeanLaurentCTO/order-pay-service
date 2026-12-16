@@ -9,6 +9,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 
+import java.time.Instant;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
 /**
  * 订单数据访问。保存订单时，明细会因为 cascade 自动一起保存，所以不需要单独的 OrderItemRepository。
  *
@@ -45,4 +50,22 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Order> findWithLockByIdAndUserId(Long id, Long userId);
+
+
+    /**
+     * 只有 PENDING 的订单才会被改为 PAID（第二层幂等）。返回 1 = 已更新；0 = 订单不是 PENDING。
+     *
+     * <p>UPDATE orders SET status = 'PAID', ... WHERE id = ? AND status = 'PENDING'
+     *
+     * <p>判断和修改在同一条 SQL 里，由数据库保证原子性；而"先查出实体、在 Java 里判断、再保存"，
+     * 判断和保存之间可能被其他请求插入修改。
+     *
+     * <p>这是批量更新语句，不经过实体对象，@Version 不会自动加 1，所以手动写 version = version + 1，
+     * 让同时在修改这个订单的其他请求因版本不一致而失败。
+     */
+    @Modifying
+    @Query("UPDATE Order o SET o.status = dev.orderpay.entity.order.OrderStatus.PAID, "
+            + "o.paidAt = :paidAt, o.updatedAt = :paidAt, o.version = o.version + 1 "
+            + "WHERE o.id = :id AND o.status = dev.orderpay.entity.order.OrderStatus.PENDING")
+    int markPaidIfPending(@Param("id") Long id, @Param("paidAt") Instant paidAt);
 }
