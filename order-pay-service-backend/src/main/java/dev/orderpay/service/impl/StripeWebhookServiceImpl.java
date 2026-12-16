@@ -1,15 +1,13 @@
 package dev.orderpay.service.impl;
 
-import dev.orderpay.dao.OrderRepository;
 import dev.orderpay.dao.PaymentRepository;
 import dev.orderpay.dao.StripeEventRepository;
-import dev.orderpay.entity.order.Order;
-import dev.orderpay.entity.order.OrderStatus;
 import dev.orderpay.entity.payment.Payment;
 import dev.orderpay.entity.payment.PaymentStatus;
 import dev.orderpay.gateway.StripeGateway;
 import dev.orderpay.gateway.StripeGateway.CheckoutSessionData;
 import dev.orderpay.gateway.StripeGateway.WebhookEvent;
+import dev.orderpay.service.PaymentSettlementService;
 import dev.orderpay.service.StripeWebhookService;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -43,14 +41,14 @@ public class StripeWebhookServiceImpl implements StripeWebhookService {
     private final StripeGateway stripe;
     private final StripeEventRepository events;
     private final PaymentRepository payments;
-    private final OrderRepository orders;
+    private final PaymentSettlementService settlement;
 
     StripeWebhookServiceImpl(StripeGateway stripe, StripeEventRepository events,
-                             PaymentRepository payments, OrderRepository orders) {
+                             PaymentRepository payments, PaymentSettlementService settlement) {
         this.stripe = stripe;
         this.events = events;
         this.payments = payments;
-        this.orders = orders;
+        this.settlement = settlement;
     }
 
     @Override
@@ -83,43 +81,9 @@ public class StripeWebhookServiceImpl implements StripeWebhookService {
         }
     }
 
-    /** 付款成功：支付 → PAID，订单 PENDING → PAID。 */
+    /** 付款成功：交给共用的 PaymentSettlementService，和主动核对走同一段逻辑。 */
     private void handlePaid(CheckoutSessionData session) {
-        Optional<Payment> found = findPayment(session);
-        if (found.isEmpty()) {
-            return;
-        }
-        Payment payment = found.get();
-
-        // 核对金额和币种：不一致说明有 bug，抛出异常 → 500，不标记为已付款
-        if (session.amountTotal() == null || session.amountTotal() != payment.getAmount()
-                || !payment.getCurrency().equalsIgnoreCase(session.currency())) {
-            log.error("Stripe amount mismatch for payment {}: stripe={} {}, ours={} {}",
-                    payment.getId(), session.amountTotal(), session.currency(),
-                    payment.getAmount(), payment.getCurrency());
-            throw new IllegalStateException("Stripe amount does not match payment " + payment.getId());
-        }
-
-        if (!payment.markPaid(session.paymentIntentId())) {
-            log.info("Payment {} was already PAID", payment.getId());
-        }
-
-        // 第二层幂等：只有 PENDING 的订单会被改为 PAID
-        int updated = orders.markPaidIfPending(payment.getOrderId(), now());
-        if (updated == 1) {
-            log.info("Order {} marked PAID by payment {}", payment.getOrderId(), payment.getId());
-            return;
-        }
-
-        // 影响 0 行：订单已经是 PAID（正常，比如另一个事件已处理），或者已被取消（需要人工退款）
-        Order order = orders.findById(payment.getOrderId()).orElseThrow();
-        if (order.getStatus() == OrderStatus.CANCELLED) {
-            // 决定 2A：钱确实收到了，支付记为 PAID，订单保持 CANCELLED，等待人工退款
-            log.warn("Order {} is CANCELLED but payment {} was paid ({}), manual refund required",
-                    order.getId(), payment.getId(), session.paymentIntentId());
-        } else {
-            log.info("Order {} was already {}", order.getId(), order.getStatus());
-        }
+        findPayment(session).ifPresent(payment -> settlement.settlePaid(payment, session));
     }
 
     /** 异步付款失败：支付 OPEN → FAILED，订单保持 PENDING，用户可以重新支付。 */
@@ -155,7 +119,7 @@ public class StripeWebhookServiceImpl implements StripeWebhookService {
         return payment;
     }
 
-    /** 和实体一样截断到微秒，与数据库 DATETIME(6) 一致。 */
+    /** 截断到微秒，与数据库 DATETIME(6) 一致。 */
     private static Instant now() {
         return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }

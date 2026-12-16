@@ -50,10 +50,11 @@ public class StripeGateway {
     public record WebhookEvent(String id, String type, CheckoutSessionData session) {
     }
 
-    /** 事件里我们需要的 Checkout Session 字段。 */
+    /** 事件或查询结果里我们需要的 Checkout Session 字段。 */
     public record CheckoutSessionData(
             String id,               // cs_test_...，对应 payments.stripe_session_id
-            String paymentStatus,    // paid / unpaid / no_payment_required
+            String status,           // open / complete / expired：支付页本身的状态
+            String paymentStatus,    // paid / unpaid / no_payment_required：钱是否到账
             Long amountTotal,        // 单位：分
             String currency,         // 小写，如 usd
             String paymentIntentId) { // pi_...，付款成功后才有
@@ -148,12 +149,7 @@ public class StripeGateway {
         }
 
         Session session = (Session) deserialize(event);
-        return new WebhookEvent(event.getId(), event.getType(), new CheckoutSessionData(
-                session.getId(),
-                session.getPaymentStatus(),
-                session.getAmountTotal(),
-                session.getCurrency(),
-                session.getPaymentIntent()));
+        return new WebhookEvent(event.getId(), event.getType(), toSessionData(session));
     }
 
     /**
@@ -172,5 +168,34 @@ public class StripeGateway {
                 throw new IllegalStateException("Cannot deserialize Stripe event " + event.getId(), e);
             }
         });
+    }
+
+    /**
+     * 向 Stripe 查询一个 Checkout Session 的真实状态（修复 1：作废支付前先核实）。
+     *
+     * <p>这里会访问网络，调用方不能在数据库事务里调用它。
+     *
+     * @throws PaymentProviderException 查询失败（502）。调用方此时不知道真相，
+     *         必须停止，而不是按时间推测、继续创建新的支付页
+     */
+    public CheckoutSessionData retrieveCheckoutSession(String sessionId) {
+        try {
+            return toSessionData(client.v1().checkout().sessions().retrieve(sessionId));
+        } catch (StripeException e) {
+            log.warn("Failed to retrieve Stripe checkout session {}: requestId={}, code={}",
+                    sessionId, e.getRequestId(), e.getCode());
+            throw new PaymentProviderException("Payment provider is unavailable, please retry", e);
+        }
+    }
+
+    /** Webhook 解析和主动查询共用：把 SDK 的 Session 转换成我们自己的 record。 */
+    private static CheckoutSessionData toSessionData(Session session) {
+        return new CheckoutSessionData(
+                session.getId(),
+                session.getStatus(),
+                session.getPaymentStatus(),
+                session.getAmountTotal(),
+                session.getCurrency(),
+                session.getPaymentIntent());
     }
 }
