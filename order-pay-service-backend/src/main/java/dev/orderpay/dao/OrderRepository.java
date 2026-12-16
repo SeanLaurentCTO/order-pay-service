@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 
@@ -20,8 +21,11 @@ import org.springframework.data.repository.query.Param;
  * 修改成分页查询的返回逻辑
  *
  * <p>下面的方法都由 Spring Data 根据方法名自动生成 SQL，不需要手写实现。
+ *
+ * <p>JpaSpecificationExecutor：提供 findAll(Specification, Pageable)，
+ * 用于管理员按可选条件动态查询（见 OrderSpecifications）。
  */
-public interface OrderRepository extends JpaRepository<Order, Long> {
+public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecificationExecutor<Order> {
 
     /**
      * 查询某个用户的某个订单：WHERE id = ? AND user_id = ?
