@@ -2,6 +2,7 @@ package dev.orderpay.gateway;
 
 import com.stripe.StripeClient;
 import com.stripe.exception.EventDataObjectDeserializationException;
+import com.stripe.exception.InvalidRequestException;
 import com.stripe.exception.SignatureVerificationException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
@@ -168,6 +169,31 @@ public class StripeGateway {
                 throw new IllegalStateException("Cannot deserialize Stripe event " + event.getId(), e);
             }
         });
+    }
+
+    /**
+     * 让支付页立即失效（修改或取消订单前调用），返回该支付页在 Stripe 上的最终状态。
+     *
+     * <p>Stripe 只能让 open 状态的支付页失效。如果用户刚好付完款（complete），或者支付页早已过期，
+     * Stripe 会返回 InvalidRequestException。这时不算出错，而是再查询一次，把真实状态交给调用方判断。
+     *
+     * <p>这里会访问网络，调用方不能在数据库事务里调用它。
+     *
+     * @throws PaymentProviderException 网络或 Stripe 故障（502），调用方不知道真相，必须停止
+     */
+    public CheckoutSessionData expireCheckoutSession(String sessionId) {
+        try {
+            return toSessionData(client.v1().checkout().sessions().expire(sessionId));
+        } catch (InvalidRequestException e) {
+            // InvalidRequestException 是 StripeException 的子类，必须写在前面
+            log.info("Stripe checkout session {} cannot be expired (code={}), retrieving its current state",
+                    sessionId, e.getCode());
+            return retrieveCheckoutSession(sessionId);
+        } catch (StripeException e) {
+            log.warn("Failed to expire Stripe checkout session {}: requestId={}, code={}",
+                    sessionId, e.getRequestId(), e.getCode());
+            throw new PaymentProviderException("Payment provider is unavailable, please retry", e);
+        }
     }
 
     /**

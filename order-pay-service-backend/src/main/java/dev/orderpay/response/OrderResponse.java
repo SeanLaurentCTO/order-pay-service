@@ -19,7 +19,8 @@ public record OrderResponse(
         String note,
         List<OrderItemResponse> items,
         Instant createdAt,
-        Instant paidAt) {
+        Instant paidAt,
+        long version) {   // 修改订单时，前端需要把它带回来（决定 2A）
 
     public static OrderResponse from(Order order) {
         return new OrderResponse(
@@ -31,6 +32,7 @@ public record OrderResponse(
                 order.getNote(),
                 order.getItems().stream().map(OrderItemResponse::from).toList(),
                 order.getCreatedAt(),
-                order.getPaidAt());
+                order.getPaidAt(),
+                order.getVersion());
     }
 }

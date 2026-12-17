@@ -1,6 +1,9 @@
 package dev.orderpay.controller;
 
 import dev.orderpay.request.CreateOrderRequest;
+import dev.orderpay.request.UpdateOrderRequest;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import dev.orderpay.response.OrderResponse;
 import dev.orderpay.service.CheckoutService;
 import dev.orderpay.service.OrderService;
@@ -74,6 +77,29 @@ class OrderController {
     @GetMapping("/{id}")
     OrderResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
         return orderService.getMine(Long.valueOf(jwt.getSubject()), id);
+    }
+
+    /**
+     * 修改订单：PUT /api/orders/{id}
+     *
+     * <p>PUT 表示整体替换：请求体里的明细就是修改后的全部明细，没写的商品会被移除。
+     * 请求体必须带上次读到的 version（决定 2A）。
+     */
+    @PutMapping("/{id}")
+    OrderResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
+                         @Valid @RequestBody UpdateOrderRequest request) {
+        return orderService.update(Long.valueOf(jwt.getSubject()), id, request);
+    }
+
+    /**
+     * 取消订单：DELETE /api/orders/{id}
+     *
+     * <p>不会物理删除，只把状态改为 CANCELLED。返回 200 和订单数据，而不是 204：订单仍然存在，
+     * 前端拿到最新状态，不用再查一次。重复取消同样返回 200（决定 3A）。
+     */
+    @DeleteMapping("/{id}")
+    OrderResponse cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        return orderService.cancel(Long.valueOf(jwt.getSubject()), id);
     }
 
     /**
