@@ -1,0 +1,9 @@
+# 容器环境的配置，Dockerfile 里通过 SPRING_PROFILES_ACTIVE=docker 启用。
+
+spring:
+  jpa:
+    show-sql: false              # 不打印 SQL
+
+logging:
+  level:
+    org.hibernate.orm.jdbc.bind: info   # 关闭参数打印，避免邮箱等数据进入日志

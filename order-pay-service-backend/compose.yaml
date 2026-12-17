@@ -1,15 +1,74 @@
+# 一键演示环境：docker compose up --build -d
+#
+# 和日常开发互不影响（决定 1A）：
+#   - MySQL 使用独立的数据卷，映射到 127.0.0.1:3307（开发用的 mysql 容器占用 3306）
+#   - 应用映射到 127.0.0.1:8080，Windows 上的 Stripe CLI 照常转发到 localhost:8080（决定 3A）
+#
+# ${...} 的值来自同目录下的 .env（compose 会自动读取），密钥不写在这个文件里。
+# ${VAR:?提示}：变量没有设置时，compose 直接报错并显示提示，而不是带着空值启动。
+
+name: order-pay-demo
+
 services:
   mysql:
     image: mysql:8.4
     environment:
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-orderpay}
-      MYSQL_USER: ${MYSQL_USER:-orderpay}
+      MYSQL_DATABASE: orderpay
+      # 首次启动时自动创建的普通账号，只对 orderpay 库有权限。应用用它连接，不用 root（决定 2A）
+      MYSQL_USER: orderpay
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
     ports:
-      - "127.0.0.1:3306:3306"
+      - "127.0.0.1:3307:3306"
     volumes:
-      - mysql-data:/var/lib/mysql
+      - demo-mysql-data:/var/lib/mysql
+    healthcheck:
+      # -h 127.0.0.1：强制走 TCP。首次初始化时，镜像会先启动一个关闭了网络的临时服务器建库建用户，
+      # 走 TCP 连不上它；只有正式服务器启动后，这条命令才会成功
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s        # 每 5 秒检查一次
+      timeout: 3s         # 单次检查超过 3 秒算失败
+      retries: 10         # 连续失败 10 次才标记为 unhealthy
+      start_period: 30s   # 启动后 30 秒内的失败不计入次数（给首次初始化留时间）
+    restart: unless-stopped
+
+  app:
+    build: .                      # 用同目录下的 Dockerfile 构建
+    image: order-pay-service:dev  # 构建出的镜像名
+    depends_on:
+      mysql:
+        condition: service_healthy  # 等 MySQL 健康检查通过后才启动，而不只是等容器启动
+    # 只传入应用需要的变量，不用 env_file 传整个 .env：MYSQL_ROOT_PASSWORD 不会进入应用容器
+    environment:
+      MYSQL_HOST: mysql           # 容器之间用服务名访问，compose 的网络自带 DNS
+      MYSQL_PORT: "3306"          # 容器之间走 MySQL 的原始端口，3307 只是映射给宿主机用的
+      MYSQL_DATABASE: orderpay
+      MYSQL_USER: orderpay
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:?set STRIPE_SECRET_KEY in .env}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:?set STRIPE_WEBHOOK_SECRET in .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}       # 可选：不设置就不创建管理员
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    # 用宿主机用户的身份运行（仍然不是 root），才能写入挂载的 ./logs。WSL 的默认用户通常是 1000
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    volumes:
+      - ./logs:/app/logs
+    healthcheck:
+      # -f：HTTP 状态码 >= 400 时返回失败（数据库断开时 health 返回 503）
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 60s   # Spring 启动 + Flyway 迁移需要时间
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"   # docker logs 自己保存的日志最多 3 × 10 MB
+        max-file: "3"
 
 volumes:
-  mysql-data:
+  demo-mysql-data:

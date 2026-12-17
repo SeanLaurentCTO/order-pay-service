@@ -65,6 +65,7 @@ class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/payment-success.html", "/payment-cancel.html").permitAll()  // 付款后的跳转页面，浏览器访问时没有 token
                         .requestMatchers(HttpMethod.POST, "/api/webhooks/stripe").permitAll()  // Stripe 回调：不带 token，靠签名验证身份
+                        .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()  // 健康检查：Docker 在容器内调用，不带 token；只返回 UP / DOWN
                         .anyRequest().authenticated())  // 其余接口都要求已登录，例如 /api/users/me
                 // 开启 JWT 验证：在过滤器链中加入读取 Bearer token 的过滤器。
                 // 它从请求头取出 token，交给下面的 jwtDecoder 验证，再用转换器读取角色。

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  日志配置。文件名用 logback-spring.xml（而不是 logback.xml），才能使用 <springProfile>。
+
+  所有环境：输出到控制台（Spring Boot 默认格式，IDEA 和 docker logs 都能看到）
+  docker profile：额外写入文件
+      logs/<UTC 日期>-start-<第几次启动>-<切分编号>.log
+      单个文件超过 10 MB 自动切分；保留 30 天，总大小不超过 1 GB
+-->
+<configuration>
+    <!-- 引入 Spring Boot 默认的日志格式（CONSOLE_LOG_PATTERN、FILE_LOG_PATTERN）和控制台输出 -->
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+
+    <springProfile name="docker">
+        <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <encoder>
+                <pattern>${FILE_LOG_PATTERN}</pattern>
+                <charset>UTF-8</charset>
+            </encoder>
+            <!--
+              不设置 <file>：当前正在写的文件就是编号最大的那个，切分时不会重命名旧文件。
+              %d：日期，跨天时自动换新文件；%i：切分编号，从 0 开始。
+              LOG_START_NO 由 docker-entrypoint.sh 通过环境变量传入
+            -->
+            <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+                <fileNamePattern>/app/logs/%d{yyyy-MM-dd}-start-${LOG_START_NO:-0}-%i.log</fileNamePattern>
+                <maxFileSize>10MB</maxFileSize>
+                <maxHistory>30</maxHistory>
+                <totalSizeCap>1GB</totalSizeCap>
+            </rollingPolicy>
+        </appender>
+
+        <root level="INFO">
+            <appender-ref ref="FILE"/>
+        </root>
+    </springProfile>
+</configuration>

@@ -1,0 +1,18 @@
+# 密钥：绝不能进入镜像。容器运行时由 compose 通过环境变量传入
+.env
+.env.*
+
+# 构建产物：镜像里会重新构建
+target/
+
+# 与构建无关的文件
+.git
+.idea/
+*.iml
+.vscode/
+*.log
+logs/
+reference_notebook/
+compose.yaml
+Dockerfile
+.dockerignore
