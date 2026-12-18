@@ -77,9 +77,11 @@ public class StripeGateway {
     public SessionResult createCheckoutSession(SessionRequest request) {
         SessionCreateParams.Builder params = SessionCreateParams.builder()
                 .setMode(SessionCreateParams.Mode.PAYMENT)  // 一次性付款（不是订阅）
+                // 跳回前端时带上订单 id，前端的结果页据此查询订单状态（F4）。
                 // {CHECKOUT_SESSION_ID} 会被 Stripe 替换成真实的 session id
-                .setSuccessUrl(properties.successUrl() + "?session_id={CHECKOUT_SESSION_ID}")
-                .setCancelUrl(properties.cancelUrl())
+                .setSuccessUrl(properties.successUrl() + "?order_id=" + request.orderId()
+                        + "&session_id={CHECKOUT_SESSION_ID}")
+                .setCancelUrl(properties.cancelUrl() + "?order_id=" + request.orderId())
                 .setExpiresAt(request.expiresAt().getEpochSecond())  // Stripe 使用秒级时间戳
                 // 在 Stripe 后台能直接看到订单号，方便对账
                 .setClientReferenceId(request.orderNo())

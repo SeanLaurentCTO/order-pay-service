@@ -111,3 +111,14 @@ export interface OrderSummaryResponse {
   createdAt: string
   paidAt: string | null
 }
+
+// ---------- F4：支付 ----------
+
+/** POST /api/orders/{id}/checkout 的返回值（后端 CheckoutResponse） */
+export interface CheckoutResponse {
+  paymentId: number
+  /** Stripe 托管的支付页地址 */
+  checkoutUrl: string
+  /** 支付页的过期时间（UTC） */
+  expiresAt: string
+}

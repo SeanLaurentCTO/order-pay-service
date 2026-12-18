@@ -29,8 +29,9 @@ app:
   stripe:
     secret-key: ${STRIPE_SECRET_KEY:}
     webhook-secret: ${STRIPE_WEBHOOK_SECRET:}     # webhook secret
-    success-url: http://localhost:8080/payment-success.html
-    cancel-url: http://localhost:8080/payment-cancel.html
+    # 付款后 Stripe 把浏览器跳回前端（F4）。FRONTEND_URL 默认是 Vite 开发服务器
+    success-url: ${FRONTEND_URL:http://localhost:5173}/payment/success
+    cancel-url: ${FRONTEND_URL:http://localhost:5173}/payment/cancel
     session-ttl: 30m
 
 

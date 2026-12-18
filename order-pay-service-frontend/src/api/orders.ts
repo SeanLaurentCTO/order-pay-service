@@ -1,5 +1,6 @@
 import http from './http'
 import type {
+  CheckoutResponse,
   CreateOrderRequest,
   OrderResponse,
   OrderStatus,
@@ -33,5 +34,14 @@ export async function listMyOrders(
 /** 我的订单详情。订单不存在或属于别人时，后端统一返回 404 */
 export async function getMyOrder(id: number): Promise<OrderResponse> {
   const { data } = await http.get<OrderResponse>(`/orders/${id}`)
+  return data
+}
+
+/**
+ * 为订单创建支付页（F4）。已有未过期的支付页时，后端返回原来那个（同一个链接）。
+ * 订单不是待支付、或上一笔付款还在处理时，后端返回 409
+ */
+export async function checkout(id: number): Promise<CheckoutResponse> {
+  const { data } = await http.post<CheckoutResponse>(`/orders/${id}/checkout`)
   return data
 }

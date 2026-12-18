@@ -41,6 +41,17 @@ const router = createRouter({
           name: 'order-detail',
           component: () => import('@/views/OrderDetailView.vue'),
         },
+        // 付款结果页（F4）：Stripe 付款完成或取消后跳回这里，地址里带 order_id
+        {
+          path: 'payment/success',
+          name: 'payment-success',
+          component: () => import('@/views/PaymentSuccessView.vue'),
+        },
+        {
+          path: 'payment/cancel',
+          name: 'payment-cancel',
+          component: () => import('@/views/PaymentCancelView.vue'),
+        },
         {
           path: 'admin',
           name: 'admin',
