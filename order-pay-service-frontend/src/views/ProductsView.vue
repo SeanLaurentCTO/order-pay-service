@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import { listProducts } from '@/api/products'
 import { createOrder } from '@/api/orders'
 import { formatMoney } from '@/utils/money'
+import ProductQuantityTable from '@/components/ProductQuantityTable.vue'
 import type { ProductResponse } from '@/types/api'
 
 /**
@@ -18,8 +19,6 @@ const loading = ref(false)
 const quantities = reactive<Record<number, number>>({})
 const note = ref('')
 const submitting = ref(false)
-
-const MAX_QUANTITY = 99 // 和后端 OrderItemRequest 的 @Max(99) 一致
 
 onMounted(async () => {
   loading.value = true
@@ -80,22 +79,8 @@ async function submit() {
       <h2 class="title">商品</h2>
     </template>
 
-    <el-table :data="products" row-key="id">
-      <el-table-column prop="name" label="商品" min-width="220" />
-      <el-table-column label="单价" width="140">
-        <template #default="{ row }">{{ formatMoney(row.price, row.currency) }}</template>
-      </el-table-column>
-      <el-table-column label="数量" width="180">
-        <template #default="{ row }">
-          <el-input-number v-model="quantities[row.id]" :min="0" :max="MAX_QUANTITY" size="small" />
-        </template>
-      </el-table-column>
-      <el-table-column label="小计" width="140">
-        <template #default="{ row }">
-          {{ formatMoney(row.price * (quantities[row.id] ?? 0), row.currency) }}
-        </template>
-      </el-table-column>
-    </el-table>
+    <!-- 商品和数量表格：和订单修改对话框共用（F5） -->
+    <ProductQuantityTable v-model="quantities" :products="products" />
 
     <div class="order-form">
       <el-input

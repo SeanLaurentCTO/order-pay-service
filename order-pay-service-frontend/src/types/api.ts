@@ -122,3 +122,13 @@ export interface CheckoutResponse {
   /** 支付页的过期时间（UTC） */
   expiresAt: string
 }
+
+// ---------- F5：修改和取消 ----------
+
+/** PUT /api/orders/{id} 的请求体（后端 UpdateOrderRequest）：整体替换明细和备注 */
+export interface UpdateOrderRequest {
+  items: OrderItemRequest[]
+  note?: string
+  /** 打开编辑时读到的订单版本号；和数据库不一致时后端返回 409（防止覆盖别人的修改） */
+  version: number
+}

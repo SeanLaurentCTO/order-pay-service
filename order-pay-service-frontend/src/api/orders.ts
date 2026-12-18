@@ -6,6 +6,7 @@ import type {
   OrderStatus,
   OrderSummaryResponse,
   PageResponse,
+  UpdateOrderRequest,
 } from '@/types/api'
 
 /** 下单：成功返回 201 和完整订单。总价以返回值为准 */
@@ -43,5 +44,20 @@ export async function getMyOrder(id: number): Promise<OrderResponse> {
  */
 export async function checkout(id: number): Promise<CheckoutResponse> {
   const { data } = await http.post<CheckoutResponse>(`/orders/${id}/checkout`)
+  return data
+}
+
+/**
+ * 修改订单（F5）：整体替换明细和备注，按商品当前价格重新计算，返回新的订单（version 加 1）。
+ * 有未完成的支付页时，后端会先让它失效。version 不一致、订单不是待支付时返回 409
+ */
+export async function updateOrder(id: number, body: UpdateOrderRequest): Promise<OrderResponse> {
+  const { data } = await http.put<OrderResponse>(`/orders/${id}`, body)
+  return data
+}
+
+/** 取消订单（F5）：返回 200 和取消后的订单。已经取消的订单再取消也返回 200（幂等） */
+export async function cancelOrder(id: number): Promise<OrderResponse> {
+  const { data } = await http.delete<OrderResponse>(`/orders/${id}`)
   return data
 }
