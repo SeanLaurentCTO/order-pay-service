@@ -4,7 +4,7 @@ import { useAuthStore } from '@/stores/auth'
 import AppLayout from '@/layouts/AppLayout.vue'
 import LoginView from '@/views/LoginView.vue'
 import RegisterView from '@/views/RegisterView.vue'
-import HomeView from '@/views/HomeView.vue'
+import ProductsView from '@/views/ProductsView.vue'
 
 // 给路由的 meta 加上类型，写错字段名时 TypeScript 会报错
 declare module 'vue-router' {
@@ -32,7 +32,8 @@ const router = createRouter({
       component: AppLayout,
       meta: { requiresAuth: true },
       children: [
-        { path: '', name: 'home', component: HomeView },
+        // 首页就是商品页（F2）
+        { path: '', name: 'home', component: ProductsView },
         {
           path: 'admin',
           name: 'admin',

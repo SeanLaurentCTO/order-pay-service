@@ -39,3 +39,53 @@ export interface ProblemDetail {
   instance?: string
   errors?: { field: string; message: string }[]
 }
+
+// ---------- F2：商品与下单 ----------
+
+/** GET /api/products 的一项（后端 ProductResponse） */
+export interface ProductResponse {
+  id: number
+  name: string
+  /** 单价，单位：分。例如 1900 表示 19.00 */
+  price: number
+  currency: string
+}
+
+/** 下单请求里的一行：只有商品 id 和数量，没有价格（价格只由后端决定） */
+export interface OrderItemRequest {
+  productId: number
+  quantity: number
+}
+
+/** POST /api/orders 的请求体（后端 CreateOrderRequest） */
+export interface CreateOrderRequest {
+  items: OrderItemRequest[]
+  note?: string
+}
+
+export type OrderStatus = 'PENDING' | 'PAID' | 'CANCELLED'
+
+/** 订单明细（后端 OrderItemResponse），名称和单价是下单时的快照 */
+export interface OrderItemResponse {
+  productId: number
+  productName: string
+  unitPrice: number
+  quantity: number
+  lineAmount: number
+}
+
+/** 订单（后端 OrderResponse） */
+export interface OrderResponse {
+  id: number
+  orderNo: string
+  status: OrderStatus
+  /** 总价，单位：分，由后端按数据库价格计算 */
+  totalAmount: number
+  currency: string
+  note: string | null
+  items: OrderItemResponse[]
+  createdAt: string
+  paidAt: string | null
+  /** 乐观锁版本号，修改订单时要带回去（F5） */
+  version: number
+}
