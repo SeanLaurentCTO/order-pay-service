@@ -34,6 +34,13 @@ const router = createRouter({
       children: [
         // 首页就是商品页（F2）
         { path: '', name: 'home', component: ProductsView },
+        // 我的订单（F3）：按需加载
+        { path: 'orders', name: 'orders', component: () => import('@/views/OrdersView.vue') },
+        {
+          path: 'orders/:id',
+          name: 'order-detail',
+          component: () => import('@/views/OrderDetailView.vue'),
+        },
         {
           path: 'admin',
           name: 'admin',

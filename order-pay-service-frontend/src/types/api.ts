@@ -89,3 +89,25 @@ export interface OrderResponse {
   /** 乐观锁版本号，修改订单时要带回去（F5） */
   version: number
 }
+
+// ---------- F3：我的订单 ----------
+
+/** 后端统一的分页结构（PageResponse）。page 从 0 开始 */
+export interface PageResponse<T> {
+  content: T[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
+/** 订单列表的一项（后端 OrderSummaryResponse）：比 OrderResponse 少了明细和备注 */
+export interface OrderSummaryResponse {
+  id: number
+  orderNo: string
+  status: OrderStatus
+  totalAmount: number
+  currency: string
+  createdAt: string
+  paidAt: string | null
+}

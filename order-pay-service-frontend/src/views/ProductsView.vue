@@ -1,22 +1,23 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { listProducts } from '@/api/products'
 import { createOrder } from '@/api/orders'
 import { formatMoney } from '@/utils/money'
-import type { OrderResponse, ProductResponse } from '@/types/api'
+import type { ProductResponse } from '@/types/api'
 
 /**
- * 商品页（F2 / R3、R4）：选择数量 → 下单。
+ * 商品页（F2 / R3）：选择数量 → 下单 → 跳转到订单详情（F3 决定 D2 = A）。
  * 决定 A：选择结果不保存（没有购物车），刷新页面后清空。
  */
+const router = useRouter()
 const products = ref<ProductResponse[]>([])
 const loading = ref(false)
 /** 每个商品选了几件：productId → 数量 */
 const quantities = reactive<Record<number, number>>({})
 const note = ref('')
 const submitting = ref(false)
-/** 刚创建的订单，有值时显示成功弹窗 */
-const created = ref<OrderResponse | null>(null)
 
 const MAX_QUANTITY = 99 // 和后端 OrderItemRequest 的 @Max(99) 一致
 
@@ -58,12 +59,13 @@ async function submit() {
   if (submitting.value || selected.value.length === 0) return
   submitting.value = true
   try {
-    created.value = await createOrder({
+    const order = await createOrder({
       items: selected.value.map((s) => ({ productId: s.product.id, quantity: s.quantity })),
       note: note.value.trim() || undefined,
     })
-    resetQuantities()
-    note.value = ''
+    ElMessage.success(`下单成功：${order.orderNo}`)
+    // 跳转到详情页，下一步在那里"去支付"（F4）
+    router.push({ name: 'order-detail', params: { id: order.id } })
   } catch {
     // 错误提示已由请求层弹出，例如商品已下架（400）
   } finally {
@@ -120,22 +122,6 @@ async function submit() {
       </div>
     </div>
   </el-card>
-
-  <!-- R4：下单成功。F3 做好订单详情后，改为跳转到详情页 -->
-  <el-dialog :model-value="created !== null" title="下单成功" width="420px" @close="created = null">
-    <el-descriptions v-if="created" :column="1" border>
-      <el-descriptions-item label="订单号">{{ created.orderNo }}</el-descriptions-item>
-      <el-descriptions-item label="总价">
-        {{ formatMoney(created.totalAmount, created.currency) }}
-      </el-descriptions-item>
-      <el-descriptions-item label="状态">
-        <el-tag type="warning">{{ created.status }}</el-tag>
-      </el-descriptions-item>
-    </el-descriptions>
-    <template #footer>
-      <el-button type="primary" @click="created = null">知道了</el-button>
-    </template>
-  </el-dialog>
 </template>
 
 <style scoped>

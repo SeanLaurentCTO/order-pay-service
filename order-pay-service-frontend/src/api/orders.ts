@@ -1,8 +1,37 @@
 import http from './http'
-import type { CreateOrderRequest, OrderResponse } from '@/types/api'
+import type {
+  CreateOrderRequest,
+  OrderResponse,
+  OrderStatus,
+  OrderSummaryResponse,
+  PageResponse,
+} from '@/types/api'
 
 /** 下单：成功返回 201 和完整订单。总价以返回值为准 */
 export async function createOrder(body: CreateOrderRequest): Promise<OrderResponse> {
   const { data } = await http.post<OrderResponse>('/orders', body)
+  return data
+}
+
+export interface ListOrdersParams {
+  /** 不传表示全部状态 */
+  status?: OrderStatus
+  /** 页码，从 0 开始（和后端一致；页面显示时加 1） */
+  page: number
+  /** 每页条数，后端上限 100 */
+  size: number
+}
+
+/** 我的订单列表，最新的在前（排序由后端固定） */
+export async function listMyOrders(
+  params: ListOrdersParams,
+): Promise<PageResponse<OrderSummaryResponse>> {
+  const { data } = await http.get<PageResponse<OrderSummaryResponse>>('/orders', { params })
+  return data
+}
+
+/** 我的订单详情。订单不存在或属于别人时，后端统一返回 404 */
+export async function getMyOrder(id: number): Promise<OrderResponse> {
+  const { data } = await http.get<OrderResponse>(`/orders/${id}`)
   return data
 }
