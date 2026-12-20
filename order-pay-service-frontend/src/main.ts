@@ -1,5 +1,8 @@
-import './assets/main.css'
-import 'element-plus/dist/index.css'
+// 样式顺序有意义：字体 → 变量 → Element Plus 主题 → 全局样式（后面的覆盖前面的）
+import '@fontsource-variable/archivo/wdth.css' // 含字重和宽度两个轴；默认的 index.css 没有宽度轴
+import './styles/tokens.css'
+import './styles/element-theme.scss'
+import './styles/base.css'
 
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'

@@ -50,7 +50,7 @@ watch(() => route.query, load, { immediate: true })
 
 /** 改筛选：回到第 1 页。replace 而不是 push，避免每次筛选都在历史记录里留一条 */
 function changeStatus(value: OrderStatus | '') {
-  router.replace({ query: { ...(value ? { status: value } : {}) } })
+  router.replace({ query: value ? { status: value } : {} })
 }
 
 function changePage(value: number) {

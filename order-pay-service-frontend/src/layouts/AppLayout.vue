@@ -27,12 +27,15 @@ function logout() {
   <el-container class="layout">
     <el-header class="header">
       <span class="brand">Order Pay</span>
-      <el-menu mode="horizontal" :default-active="active" router :ellipsis="false" class="menu">
-        <el-menu-item index="/">商品</el-menu-item>
-        <el-menu-item index="/orders">我的订单</el-menu-item>
+      <!-- 普通链接，不用 el-menu：它的下划线高亮是后台系统的样子（V3 / R3） -->
+      <nav class="menu">
+        <RouterLink to="/" :class="{ active: active === '/' }">商品</RouterLink>
+        <RouterLink to="/orders" :class="{ active: active === '/orders' }">我的订单</RouterLink>
         <!-- 只是不显示入口；普通用户直接访问 /admin 会被守卫拦下，调用管理接口会得到 403 -->
-        <el-menu-item v-if="auth.isAdmin" index="/admin">管理后台</el-menu-item>
-      </el-menu>
+        <RouterLink v-if="auth.isAdmin" to="/admin" :class="{ active: active === '/admin' }">
+          管理后台
+        </RouterLink>
+      </nav>
       <div class="user">
         <el-tag v-if="auth.isAdmin" type="warning" size="small">ADMIN</el-tag>
         <span class="email">{{ auth.user?.email }}</span>
@@ -49,20 +52,41 @@ function logout() {
 .layout {
   min-height: 100%;
 }
+/* 导航和页面同色，没有分割线 */
 .header {
   display: flex;
   align-items: center;
   gap: 24px;
-  background: #fff;
-  border-bottom: 1px solid #e4e7ed;
 }
 .brand {
   font-size: 18px;
   font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink);
 }
 .menu {
+  display: flex;
   flex: 1;
-  border-bottom: none;
+  gap: 4px;
+}
+/* 当前页用深色文字区分 */
+.menu a {
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 15px;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--graphite);
+  transition:
+    color var(--normal),
+    background-color var(--normal);
+}
+.menu a:hover {
+  background: var(--sand);
+}
+.menu a.active {
+  font-weight: 600;
+  color: var(--ink);
 }
 .user {
   display: flex;
@@ -71,6 +95,15 @@ function logout() {
   font-size: 14px;
 }
 .email {
-  color: #606266;
+  color: var(--graphite);
+}
+/* 手机宽度放不下邮箱 */
+@media (max-width: 640px) {
+  .header {
+    gap: 8px;
+  }
+  .email {
+    display: none;
+  }
 }
 </style>

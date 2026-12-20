@@ -1,0 +1,52 @@
+/* 全局基础样式（V1 / R2）。在 Element Plus 主题之后引入，所以可以覆盖它的变量。 */
+:root {
+  --el-font-family: var(--font-sans);
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  background-color: var(--mist);
+  color: var(--graphite);
+}
+
+h1,
+h2,
+h3 {
+  color: var(--ink);
+}
+
+/* 链接：墨黑色，靠下划线识别 */
+a {
+  color: var(--ink);
+}
+
+/* 等宽数字：同一列的金额、数量上下对齐 */
+.el-table,
+.el-descriptions,
+.el-input-number {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 系统开启"减少动态效果"时，关闭所有动效（V3 / R4） */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  .el-button:not(.is-disabled, .is-loading):active {
+    transform: none;
+  }
+}

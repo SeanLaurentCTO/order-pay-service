@@ -1,0 +1,24 @@
+/* 设计变量（V1 / R2，V3 改为 Grok 浅色版的暖白配色）：页面里用 var(--xxx)，不写死色值。
+   主色、文字、边框在 element-theme.scss 里还有一份（SCSS 编译时需要具体色值），改的时候两处一起改。 */
+:root {
+  --mist: #f9f8f7; /* 页面底色，导航也用它 */
+  --paper: #ffffff; /* 浮在底色上的面：下单区 */
+  --ink: #2c2c2b; /* 标题、主按钮 */
+  --graphite: #6b6a68; /* 说明文字 */
+  --line: #e6e4e0; /* 细描边 */
+  --sand: #efedea; /* 图片占位、悬停底色 */
+  --sand-deep: #e5e2dd; /* 图片占位悬停时 */
+  --night: #1e1d1d; /* 深色区块：以后首页的演示窗口 */
+
+  --radius-card: 16px;
+  --radius-field: 20px; /* 多行输入框 */
+  --radius-pill: 999px; /* 按钮、单行输入框 */
+
+  /* 动效时长（V3 / R4） */
+  --fast: 100ms;
+  --normal: 150ms;
+  --slow: 250ms;
+
+  /* Archivo 只含拉丁文字和数字；中文字符自动使用后面的字体 */
+  --font-sans: 'Archivo Variable', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
