@@ -1,48 +1,80 @@
-# order-pay-service-frontend
+# 前端：订单与支付网页
 
-This template should help get you started developing with Vue 3 in Vite.
+Vue 3 + TypeScript + Vite + Element Plus。整个项目的介绍和快速开始见[根目录 README](../README.md)。
 
-## Recommended IDE Setup
+## 功能列表
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+### 账号
+- 注册、登录、退出
+- 刷新页面后保持登录；登录过期时跳转到登录页，登录后回到原来的页面
+- 按登录状态和角色控制页面访问
 
-## Recommended Browser Setup
+### 商品与下单
+- 商品卡片网格，宽屏每行 5 个，窄屏减为 3 个、2 个（商品图片暂为占位）
+- 一次选择多种商品，显示预估总价，可以填写备注
+- 选中商品后，下单区从页面底部滑出
 
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
+### 我的订单
+- 订单列表，支持分页和按状态筛选；条件保存在网址里，刷新不丢失
+- 订单详情：商品明细、金额、下单和付款时间
+- 修改待支付订单的商品、数量和备注
+- 订单已在别处被修改时，加载最新内容，确认后再提交
+- 取消待支付的订单
 
-## Type Support for `.vue` Imports in TS
+### 支付
+- 跳转到 Stripe 支付页付款
+- 付款结果页自动查询订单，确认已支付后才显示成功；超时会提示不要重复付款
+- 取消付款后可以重新支付
 
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
+### 界面
+- 暖白、炭黑的浅色主题，适配手机宽度
+- 系统开启"减少动态效果"时关闭动效
 
-## Customize configuration
+### 尚未完成
+- 管理后台：目前只有占位页面
+- Docker 部署
 
-See [Vite Configuration Reference](https://vite.dev/config/).
+## 页面
 
-## Project Setup
+| 路径 | 页面 | 权限 |
+| --- | --- | --- |
+| `/login`、`/register` | 登录、注册 | 未登录 |
+| `/` | 商品与下单 | 登录 |
+| `/orders` | 我的订单 | 登录 |
+| `/orders/:id` | 订单详情 | 登录 |
+| `/payment/success`、`/payment/cancel` | 付款结果 | 登录 |
+| `/admin` | 管理后台（占位） | 管理员 |
+
+## 运行
+
+需要 Node.js 22.18+ 或 24.12+，并先启动[后端](../order-pay-service-backend/README.md)。
 
 ```sh
 npm install
-```
-
-### Compile and Hot-Reload for Development
-
-```sh
 npm run dev
 ```
 
-### Type-Check, Compile and Minify for Production
+打开 <http://localhost:5173>。开发服务器会把 `/api` 请求转发到 `http://localhost:8080`，不需要配置跨域。
 
-```sh
-npm run build
+| 命令 | 作用 |
+| --- | --- |
+| `npm run dev` | 启动开发服务器 |
+| `npm run build` | 类型检查并构建到 `dist/` |
+| `npm run type-check` | 只做类型检查 |
+| `npm run lint` | 检查代码，并自动修复能修复的问题 |
+| `npm run format` | 格式化代码 |
+
+## 代码结构
+
 ```
-
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-npm run lint
+src/
+├─ api/          后端接口调用，统一处理 token 和错误提示
+├─ components/   共用组件
+├─ layouts/      页面布局和导航
+├─ router/       路由和访问控制
+├─ stores/       登录状态（Pinia）
+├─ styles/       颜色变量、Element Plus 主题、全局样式
+├─ types/        接口数据类型
+├─ utils/        金额、时间、订单状态的格式化
+└─ views/        页面
 ```
