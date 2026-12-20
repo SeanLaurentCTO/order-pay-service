@@ -97,12 +97,22 @@ function logout() {
 .email {
   color: var(--graphite);
 }
-/* 手机宽度放不下邮箱 */
+/* 手机宽度：第一行是 Logo 和退出，导航链接放到第二行；隐藏邮箱和 ADMIN 标签 */
 @media (max-width: 640px) {
   .header {
-    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 8px;
+    height: auto; /* el-header 默认固定 60px，放不下两行 */
+    padding-top: 12px;
   }
-  .email {
+  .menu {
+    flex-basis: 100%;
+    order: 1;
+    margin-left: -12px; /* 抵消链接的内边距，文字和 Logo 左对齐 */
+  }
+  .email,
+  .user .el-tag {
     display: none;
   }
 }

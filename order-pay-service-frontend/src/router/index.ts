@@ -56,7 +56,14 @@ const router = createRouter({
           path: 'admin',
           name: 'admin',
           // 按需加载：普通用户永远不会下载管理端页面的代码
-          component: () => import('@/views/admin/AdminHomeView.vue'),
+          component: () => import('@/views/admin/AdminOrdersView.vue'),
+          meta: { requiresAdmin: true },
+        },
+        // 管理员订单详情（F6）
+        {
+          path: 'admin/orders/:id',
+          name: 'admin-order-detail',
+          component: () => import('@/views/admin/AdminOrderDetailView.vue'),
           meta: { requiresAdmin: true },
         },
       ],

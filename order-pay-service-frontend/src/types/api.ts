@@ -132,3 +132,33 @@ export interface UpdateOrderRequest {
   /** 打开编辑时读到的订单版本号；和数据库不一致时后端返回 409（防止覆盖别人的修改） */
   version: number
 }
+
+// ---------- F6：管理员查询 ----------
+
+/** 管理员订单列表里的一行：比用户的摘要多一个 userId */
+export interface AdminOrderSummaryResponse extends OrderSummaryResponse {
+  userId: number
+}
+
+export type PaymentStatus = 'CREATED' | 'OPEN' | 'PAID' | 'EXPIRED' | 'FAILED'
+
+/** 一次支付尝试。一个订单可能有多条，例如支付页过期后重新支付 */
+export interface AdminPaymentResponse {
+  id: number
+  status: PaymentStatus
+  amount: number
+  currency: string
+  /** 调用 Stripe 成功之前为空 */
+  stripeSessionId: string | null
+  /** 付款之前为空 */
+  paymentIntentId: string | null
+  expiresAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AdminOrderDetailResponse {
+  userId: number
+  order: OrderResponse
+  payments: AdminPaymentResponse[]
+}
