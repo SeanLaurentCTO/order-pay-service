@@ -63,6 +63,8 @@ class SecurityConfig {
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        // 下单、改单、取消、支付、我的订单只给普通用户：管理员只负责查询，不能购买（返回 403）
+                        .requestMatchers("/api/orders/**").hasRole("USER")
                         .requestMatchers(HttpMethod.GET, "/payment-success.html", "/payment-cancel.html").permitAll()  // 付款后的跳转页面，浏览器访问时没有 token
                         .requestMatchers(HttpMethod.POST, "/api/webhooks/stripe").permitAll()  // Stripe 回调：不带 token，靠签名验证身份
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()  // 健康检查：Docker 在容器内调用，不带 token；只返回 UP / DOWN

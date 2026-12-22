@@ -45,6 +45,12 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
     /** 同上，再加一个状态条件：WHERE user_id = ? AND status = ? ... */
     Page<Order> findByUserIdAndStatusOrderByCreatedAtDescIdDesc(Long userId, OrderStatus status, Pageable pageable);
 
+    /** 管理员查看用户详情时的订单统计：SELECT COUNT(*) ... WHERE user_id = ?（走 idx_orders_user_created） */
+    long countByUserId(Long userId);
+
+    /** 同上，再加状态条件 */
+    long countByUserIdAndStatus(Long userId, OrderStatus status);
+
     /**
      * 查询并锁住订单：SELECT ... FROM orders WHERE id = ? AND user_id = ? FOR UPDATE
      *

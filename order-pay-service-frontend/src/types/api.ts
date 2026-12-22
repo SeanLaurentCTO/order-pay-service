@@ -174,3 +174,11 @@ export interface AdminOrderDetailResponse {
   order: OrderResponse
   payments: AdminPaymentResponse[]
 }
+
+/** GET /api/admin/users/{id}：用户基本信息加订单统计（后端 AdminUserDetailResponse） */
+export interface AdminUserDetailResponse extends UserResponse {
+  /** 全部订单数 */
+  orderCount: number
+  /** 已支付订单数 */
+  paidOrderCount: number
+}

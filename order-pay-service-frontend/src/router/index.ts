@@ -13,6 +13,8 @@ declare module 'vue-router' {
     requiresAuth?: boolean
     /** 需要管理员 */
     requiresAdmin?: boolean
+    /** 只给普通用户（购买、我的订单）：管理员只负责查询，打开时转到管理后台 */
+    requiresUser?: boolean
     /** 只给未登录的人看（登录页、注册页），已登录时直接进首页 */
     guestOnly?: boolean
   }
@@ -33,24 +35,32 @@ const router = createRouter({
       meta: { requiresAuth: true },
       children: [
         // 首页就是商品页（F2）
-        { path: '', name: 'home', component: ProductsView },
+        { path: '', name: 'home', component: ProductsView, meta: { requiresUser: true } },
         // 我的订单（F3）：按需加载
-        { path: 'orders', name: 'orders', component: () => import('@/views/OrdersView.vue') },
+        {
+          path: 'orders',
+          name: 'orders',
+          component: () => import('@/views/OrdersView.vue'),
+          meta: { requiresUser: true },
+        },
         {
           path: 'orders/:id',
           name: 'order-detail',
           component: () => import('@/views/OrderDetailView.vue'),
+          meta: { requiresUser: true },
         },
         // 付款结果页（F4）：Stripe 付款完成或取消后跳回这里，地址里带 order_id
         {
           path: 'payment/success',
           name: 'payment-success',
           component: () => import('@/views/PaymentSuccessView.vue'),
+          meta: { requiresUser: true },
         },
         {
           path: 'payment/cancel',
           name: 'payment-cancel',
           component: () => import('@/views/PaymentCancelView.vue'),
+          meta: { requiresUser: true },
         },
         {
           path: 'admin',
@@ -64,6 +74,19 @@ const router = createRouter({
           path: 'admin/orders/:id',
           name: 'admin-order-detail',
           component: () => import('@/views/admin/AdminOrderDetailView.vue'),
+          meta: { requiresAdmin: true },
+        },
+        // 管理员查询用户
+        {
+          path: 'admin/users',
+          name: 'admin-users',
+          component: () => import('@/views/admin/AdminUsersView.vue'),
+          meta: { requiresAdmin: true },
+        },
+        {
+          path: 'admin/users/:id',
+          name: 'admin-user-detail',
+          component: () => import('@/views/admin/AdminUserDetailView.vue'),
           meta: { requiresAdmin: true },
         },
       ],
@@ -102,6 +125,10 @@ router.beforeEach(async (to) => {
     }
   }
 
+  // 管理员不能购买：首页（商品）、我的订单、付款结果页都转到管理后台。后端也会对 /api/orders/** 返回 403
+  if (to.meta.requiresUser && auth.isAdmin) {
+    return { name: 'admin' }
+  }
   if (to.meta.requiresAdmin && !auth.isAdmin) {
     ElMessage.warning('需要管理员权限')
     return { name: 'home' }
