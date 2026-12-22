@@ -42,6 +42,9 @@ export interface ProblemDetail {
 
 // ---------- F2：商品与下单 ----------
 
+/** PLAN：套餐档位；ADDON：附加服务，不进档位对比表 */
+export type ProductKind = 'PLAN' | 'ADDON'
+
 /** GET /api/products 的一项（后端 ProductResponse） */
 export interface ProductResponse {
   id: number
@@ -49,6 +52,15 @@ export interface ProductResponse {
   /** 单价，单位：分。例如 1900 表示 19.00 */
   price: number
   currency: string
+  kind: ProductKind
+  /** 档位 1–3，档位样式只跟着它走；附加服务为 null */
+  tier: number | null
+  /** 一句话定位 */
+  tagline: string
+  /** 用量说明，例如"每天约 300 次对话"；附加服务可能为 null */
+  quotaText: string | null
+  /** 功能清单，按显示顺序排列 */
+  features: string[]
 }
 
 /** 下单请求里的一行：只有商品 id 和数量，没有价格（价格只由后端决定） */
